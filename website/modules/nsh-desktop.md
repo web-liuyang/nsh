@@ -182,7 +182,7 @@ Each platform shows a kind as its own windows of that role: an `NSPanel` on macO
 |---|---|---|
 | `id` | `.id(id)` | The app's id for it (required): one window per id, and the key of `restoreBounds`. |
 | `kind` | `.kind(kind)` | What it is for (above). |
-| `parent` | `.parent(id)` | The window that owns it (a `WindowRef` or an id): it stays above it and closes with it. Dialogs and panels default to the window that opened them. |
+| `parent` | `.parent(id)` | The window that owns it (a `WindowRef` or an id). It stays above its parent and closes with it. On Windows, closing the active window with the close button or Escape returns focus to its parent if the parent is visible and can take focus. Dialogs and panels default to the window that opened them. |
 | `modal` | `.modal(true)` | Its parent takes no input while it is open (dialogs). |
 | `defaultSize` | `.default_size(size)` | Its content size when it opens, in points. |
 | `defaultPosition` | `.default_position(position)` | Where it opens: a point on the screen (`{ x, y }`), `"center"` (its display's center) or `"parentCenter"`. Dialogs open at their parent's center; other windows where the system places them. |
@@ -209,7 +209,7 @@ Each platform shows a kind as its own windows of that role: an `NSPanel` on macO
 | Closing | `closeOnPress` | A press of its close button or the close key closes it at once (`true`, the default); `false`: the app hears `closePress` and closes it when it decides ([Closing](#closing)). |
 | | `closeOnEscape`, `closeOnBlur` | Escape, or losing the focus, closes it. |
 | Layering | `level` | `"normal"`, `"floating"` (above normal windows), `"aboveDock"` (above the Dock and the taskbar), `"desktopIcon"` (macOS desktop icon level on every space or the bottom of the z-order on Windows), or `"screenSaver"` (above popup menus on macOS). |
-| | `taskbar` | It has a taskbar button (Windows, and Linux under X11). |
+| | `taskbar` | It has a taskbar button (Windows, and Linux under X11). On Windows, selecting a minimized window in the taskbar restores it even if it has a `parent`. |
 | | `workspaces` | `"current"` or `"all"`: the workspaces (macOS's spaces) it shows on. On macOS, only a window that does not activate the app (every `"popup"`, and `"panel"` or `"overlay"` with `activate: false`, their default) shows over another app's full screen space; a `"normal"` window or a `"dialog"` stays on the desktop's spaces. |
 | | `pointerEvents` | `"auto"`; `"none"`: clicks pass through it to what is below; or `"box-none"`: its root is like a view's `box-none`, so it takes clicks on its views and passes the rest through, as for a small panel in a larger transparent window ([below](#clicks-through-the-empty-areas)). `"none"` and `"box-none"` need the `windows` capability's `overlay`. |
 | Look | `transparent` | Its background is transparent: the app's views are all it shows. |

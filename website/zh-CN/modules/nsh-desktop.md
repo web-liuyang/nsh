@@ -182,7 +182,7 @@ let Some(doc) = open_window(
 |---|---|---|
 | `id` | `.id(id)` | 应用给它的 id（必填）：每个 id 一个窗口，也是 `restoreBounds` 的键。 |
 | `kind` | `.kind(kind)` | 它的用途（见上）。 |
-| `parent` | `.parent(id)` | 拥有它的窗口（`WindowRef` 或 id）：它保持在父窗口之上，随父窗口关闭。对话框和面板默认属于打开它们的窗口。 |
+| `parent` | `.parent(id)` | 父窗口（`WindowRef` 或 id）。子窗口保持在父窗口之上，随父窗口关闭。在 Windows 上，用关闭按钮或 Esc 键关闭当前活动的子窗口时，如果父窗口可见且能接收焦点，焦点就会回到父窗口。对话框和面板默认属于打开它们的窗口。 |
 | `modal` | `.modal(true)` | 它打开期间父窗口不接受输入（对话框）。 |
 | `defaultSize` | `.default_size(size)` | 打开时的内容尺寸，单位为点。 |
 | `defaultPosition` | `.default_position(position)` | 打开的位置：屏幕上的一个点（`{ x, y }`）、`"center"`（所在显示器的中心）或 `"parentCenter"`。对话框在父窗口中心打开；其他窗口由系统放置。 |
@@ -209,7 +209,7 @@ let Some(doc) = open_window(
 | 关闭 | `closeOnPress` | 按下关闭按钮或关闭快捷键时立即关闭（`true`，默认）；`false`：应用收到 `closePress`，由应用决定何时关闭（[关闭](#关闭)）。 |
 | | `closeOnEscape`、`closeOnBlur` | 按 Escape 或失去焦点时关闭。 |
 | 层级 | `level` | `"normal"`、`"floating"`（在普通窗口之上）、`"aboveDock"`（在 Dock 和任务栏之上）、`"desktopIcon"`（macOS 上位于所有空间的桌面图标层级，Windows 上移到 z 序底部）或 `"screenSaver"`（在 macOS 弹出菜单之上）。 |
-| | `taskbar` | 它在任务栏上有按钮（Windows，以及 Linux X11）。 |
+| | `taskbar` | 它在任务栏上有按钮（Windows，以及 Linux X11）。在 Windows 上，从任务栏选择已最小化的窗口即可还原它，即使它设置了 `parent`。 |
 | | `workspaces` | `"current"` 或 `"all"`：它出现在哪些工作区（macOS 的空间）。在 macOS 上，只有不激活应用的窗口（所有 `"popup"`，以及 `activate: false` 的 `"panel"` 或 `"overlay"`，二者默认如此）才会显示在其他应用的全屏空间里；`"normal"` 窗口和 `"dialog"` 只留在桌面的空间。 |
 | | `pointerEvents` | `"auto"`；`"none"`：点击穿透它到达下面的内容；或 `"box-none"`：它的根视图如同视图的 `box-none`，点在它的视图上的点击由它接收，其余的穿透下去，适合放在较大透明窗口里的小面板（[见下文](#点击穿过空白区域)）。`"none"` 和 `"box-none"` 需要 `windows` 权限的 `overlay`。 |
 | 外观 | `transparent` | 背景透明：只显示应用的视图。 |

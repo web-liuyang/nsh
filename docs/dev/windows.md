@@ -888,7 +888,10 @@ raise the window. The top-level guard keeps these commands out of embedded child
 windows. The `taskbar` attribute (and `AppOptions::skip_taskbar`) calls
 `ITaskbarList::DeleteTab` / `AddTab`; the taskbar adds a tab again whenever a
 window is shown, so the choice is kept in the window's `Shell` and applied again
-whenever the window is shown.
+whenever the window is shown. For an owned window with its own taskbar button,
+Explorer can activate the minimized window without sending `SC_RESTORE`.
+`window_api` restores it only when `WM_ACTIVATE` reports activation. The high
+word is also set when the window loses activation during minimization.
 The `capture` attribute calls `SetWindowDisplayAffinity` with
 `WDA_EXCLUDEFROMCAPTURE` (`false`) or `WDA_NONE`; a window opening with the
 default makes no call. Before Windows 10 2004 the call fails, which is logged at
@@ -905,6 +908,10 @@ modes, bounds and placements in points across the monitors' scales and reports
 the close, Escape and blur policies on the spot from the attributes already
 mounted: a close the user asks for reports `ClosePress` first and, with
 `closeOnPress`, closes the window once the engine has run the app's handlers.
+On a close press or Escape in an active owned window, `app_window::closed`
+activates its owner before `SW_HIDE` can activate an unrelated window. The
+owner must be visible, enabled, focusable and unminimized. `SetActiveWindow`
+keeps the change on the app's UI thread.
 `windowDrag`, `windowControl` and `windowResize` views take part in
 `WM_NCHITTEST`, so the system moves, snaps and resizes the window; while no
 view of the surface is marked so (`input::props_changed` keeps the set), it

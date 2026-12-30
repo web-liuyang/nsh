@@ -2510,6 +2510,17 @@ fn window_api(
             }
             match data.window {
                 Some(id) => {
+                    // Explorer can activate a minimized owned window from the
+                    // taskbar without sending SC_RESTORE. Ignore deactivation
+                    // while minimizing, which also sets the high word.
+                    if active
+                        && (wparam.0 >> 16) & 0xFFFF != 0
+                        && shell.attrs().taskbar
+                        // SAFETY: plain queries on the window being activated.
+                        && unsafe { IsWindowVisible(hwnd).as_bool() && GetWindow(hwnd, GW_OWNER).is_ok() }
+                    {
+                        crate::shell::request(hwnd, &nsh_core::desktop::WindowRequest::Restore);
+                    }
                     crate::app_window::state_changed(surface, id);
                     if !active && shell.attrs().close_on_blur {
                         // Read once the activation settled: the window

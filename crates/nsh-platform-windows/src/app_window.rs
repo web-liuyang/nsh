@@ -54,7 +54,9 @@ use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT},
     UI::{
-        Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled},
+        Input::KeyboardAndMouse::{
+            EnableWindow, GetActiveWindow, IsWindowEnabled, SetActiveWindow,
+        },
         WindowsAndMessaging::*,
     },
 };
@@ -1472,6 +1474,20 @@ pub(crate) fn closed(surface: &Surface, id: NodeId, cause: WindowCloseCause) {
     }
     release_children(surface, window.hwnd, true);
     release_owner(surface, &window);
+    // SW_HIDE activates the next window in the Z order, which can belong
+    // to another app after a taskbar restore. Hand activation back to the
+    // owner first, without raising a background app or restoring the owner.
+    if matches!(cause, WindowCloseCause::ClosePress | WindowCloseCause::Escape)
+        && let Some(owner) = window.owner
+        && !crate::window::in_background()
+        // SAFETY: plain queries on this thread's windows.
+        && unsafe { GetActiveWindow() == window.hwnd && IsWindowEnabled(owner).as_bool() }
+        && crate::window::is_paintable(owner)
+        && crate::window::shell(owner).is_none_or(|s| s.attrs().focusable)
+    {
+        // SAFETY: the enabled owner belongs to the active window's thread.
+        let _ = unsafe { SetActiveWindow(owner) };
+    }
     // SAFETY: a plain call on the window, alive while listed.
     let _ = unsafe { ShowWindow(window.hwnd, SW_HIDE) };
     report(surface, id, WindowEvent::Closed { cause });
@@ -2652,10 +2668,8 @@ pub(crate) mod tests {
         id: NodeId,
         parent: Option<NodeId>,
     ) -> HWND {
-        use nsh_core::{
-            Command, MountItem,
-            desktop::{WindowKind, WindowOptions},
-        };
+        use nsh_core::desktop::WindowOptions;
+
         let mut opts = OpenWindow::default();
         opts.options = WindowOptions::new(format!("window-{id}"));
         opts.options.kind = if parent.is_some() {
@@ -2666,6 +2680,12 @@ pub(crate) mod tests {
         opts.options.attributes = WindowAttributes::for_kind(opts.options.kind);
         opts.options.modal = parent.is_some();
         opts.parent = parent;
+        open_with_options(surface, id, opts)
+    }
+
+    fn open_with_options(surface: &Rc<Surface>, id: NodeId, opts: OpenWindow) -> HWND {
+        use nsh_core::{Command, MountItem};
+
         let mut m = surface.mounter.borrow_mut();
         for item in [
             MountItem::Create {
@@ -2851,6 +2871,56 @@ pub(crate) mod tests {
         assert_eq!(other_in, (true, vec![false, true, false, false]));
         assert_eq!(other_out, (true, vec![false; 4]));
         assert_eq!(in_dialog, (None, false, vec![false; 4]));
+    }
+
+    #[test]
+    fn activating_a_minimized_owned_taskbar_window_restores_it() {
+        use nsh_core::desktop::WindowOptions;
+
+        for (taskbar, switch_away) in [(false, false), (true, false), (true, true)] {
+            let app = crate::app::AppView::new(None, Default::default()).unwrap();
+            let surface = app.surface();
+            let other = open_test_window(surface, 7, None);
+            let owner = open_test_window(surface, 8, None);
+            let mut opts = OpenWindow::default();
+            opts.options = WindowOptions::new("child");
+            opts.options.attributes.taskbar = Some(taskbar);
+            opts.parent = Some(8);
+            let hwnd = open_with_options(surface, 9, opts);
+
+            // SAFETY: all three windows belong to this test's UI thread.
+            unsafe {
+                for window in [other, owner, hwnd] {
+                    let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+                }
+                let _ = SetActiveWindow(hwnd);
+                let _ = ShowWindow(hwnd, SW_MINIMIZE);
+                let _ = SetActiveWindow(other);
+                assert!(
+                    crate::window::is_minimized(hwnd),
+                    "minimizing must leave it minimized"
+                );
+
+                // Explorer can activate an owned taskbar window without SC_RESTORE.
+                let _ = SetActiveWindow(hwnd);
+                assert_eq!(GetActiveWindow(), hwnd);
+                assert_eq!(
+                    crate::window::is_minimized(hwnd),
+                    !taskbar,
+                    "taskbar={taskbar}"
+                );
+                if taskbar {
+                    if switch_away {
+                        let _ = SetActiveWindow(other);
+                    }
+                    let _ = SendMessageW(hwnd, WM_CLOSE, None, None);
+                    assert!(!IsWindowVisible(hwnd).as_bool());
+                    assert!(crate::window::is_paintable(owner));
+                    assert_eq!(GetActiveWindow(), if switch_away { other } else { owner });
+                }
+            }
+            close_all(surface);
+        }
     }
 
     #[test]
